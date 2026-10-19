@@ -333,6 +333,13 @@ func (p *prober) apply(cfg *nav.Config) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
+	// Disabled before any prober existed: do not start one at all. Its only
+	// work would be an empty round and a ticker for a feature that is off,
+	// which is exactly the "zero traffic while disabled" promise in reverse.
+	if !enabled && !p.started {
+		return
+	}
+
 	// Disabled probing keeps the existing prober but with nothing to probe, so
 	// the feature costs no traffic at all until it is switched on.
 	if p.started && sameProbeOptions(p.applied, opts) {
@@ -395,6 +402,17 @@ func sameProbeOptions(a, b status.Options) bool {
 func parseFlags() options {
 	var o options
 
+	// Secrets are read from the environment before registration, and the flags
+	// that can override them are registered with fs.Func rather than
+	// StringVar. A StringVar default is printed by PrintDefaults(), so
+	// GHOME_FORGE_TOKEN=... ghome --help used to put the token in the usage
+	// text (and therefore in any captured output or support ticket). fs.Func
+	// has no printable default; the environment value still applies when the
+	// flag is absent.
+	o.forgeToken = env("GHOME_FORGE_TOKEN", "")
+	o.webhookSecret = env("GHOME_WEBHOOK_SECRET", "")
+	o.adminToken = env("GHOME_ADMIN_TOKEN", "")
+
 	fs := flag.NewFlagSet("ghome", flag.ExitOnError)
 	fs.StringVar(&o.listen, "listen", env("GHOME_LISTEN", ":8080"),
 		"address to serve on")
@@ -412,15 +430,18 @@ func parseFlags() options {
 		"branch, tag or commit to read")
 	fs.StringVar(&o.forgePath, "forge-path", env("GHOME_FORGE_PATH", "nav.yaml"),
 		"file path inside the repository")
-	fs.StringVar(&o.forgeToken, "forge-token", env("GHOME_FORGE_TOKEN", ""),
-		"access token with read scope, needed for a private repository")
+	fs.Func("forge-token",
+		"access token with read scope, needed for a private repository",
+		func(v string) error { o.forgeToken = v; return nil })
 	fs.DurationVar(&o.poll, "poll", envDuration("GHOME_POLL", 60*time.Second),
 		"how often to re-check the config (the safety net behind webhooks); "+
 			"0 disables polling, leaving webhook and manual refresh")
-	fs.StringVar(&o.webhookSecret, "webhook-secret", env("GHOME_WEBHOOK_SECRET", ""),
-		"HMAC secret for POST /api/webhook; empty disables the endpoint")
-	fs.StringVar(&o.adminToken, "admin-token", env("GHOME_ADMIN_TOKEN", ""),
-		"bearer token for POST /api/refresh; empty disables the endpoint")
+	fs.Func("webhook-secret",
+		"HMAC secret for POST /api/webhook; empty disables the endpoint",
+		func(v string) error { o.webhookSecret = v; return nil })
+	fs.Func("admin-token",
+		"bearer token for POST /api/refresh; empty disables the endpoint",
+		func(v string) error { o.adminToken = v; return nil })
 	fs.StringVar(&o.basePath, "base-path", env("GHOME_BASE_PATH", ""),
 		"serve under a path prefix, for example /nav")
 	fs.StringVar(&o.cacheFile, "cache-file", env("GHOME_CACHE_FILE", ""),

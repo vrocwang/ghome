@@ -72,12 +72,15 @@ WORKDIR /data
 
 EXPOSE 8080
 
+# The defaults live in the environment, not in CMD. A flag on the CMD line is
+# parsed after the environment and would silently win over GHOME_LISTEN /
+# GHOME_CACHE_FILE -- including for HEALTHCHECK, which reads the environment and
+# would then probe a different address than the one the server actually bound.
+#
 # Persisting the cache means a container that restarts while the forge is
 # unreachable still serves the last good page. Mount a volume at /data.
-#
-# Note: passing any argument to `docker run` replaces this whole default, so
-# repeat --listen and --cache-file if you override it.
-CMD ["--listen=:8080", "--cache-file=/data/cache.yaml"]
+ENV GHOME_LISTEN=:8080 \
+    GHOME_CACHE_FILE=/data/cache.yaml
 
 # No curl and no shell here, so the binary probes itself. It exits non-zero on
 # 503, which means "up but has no usable config yet" -- exactly the state a

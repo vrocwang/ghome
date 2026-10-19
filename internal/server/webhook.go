@@ -144,15 +144,18 @@ func reloadableEvent(event string) bool {
 // header, while its documentation shows the Forgejo-named one; newer releases
 // appear to send both. Rather than depend on which, accept either. Gitea,
 // Forgejo and Gogs all sign the raw body with HMAC-SHA256, so the values are
-// interchangeable when present. The GitHub-style pair is accepted so the same
+// interchangeable when present. An optional "sha256=" prefix is tolerated on
+// those two as well; the prefix did not appear historically, but a proxy or a
+// future release that copies GitHub's style must not turn a valid delivery into
+// a silent downgrade to polling. The GitHub-style pair is accepted so the same
 // endpoint works for a Gitea or Forgejo instance configured that way.
 var signatureHeaders = []struct {
 	header string
 	prefix string
 	hash   func() hash.Hash
 }{
-	{"X-Forgejo-Signature", "", sha256.New},
-	{"X-Gitea-Signature", "", sha256.New},
+	{"X-Forgejo-Signature", "sha256=", sha256.New},
+	{"X-Gitea-Signature", "sha256=", sha256.New},
 	{"X-Hub-Signature-256", "sha256=", sha256.New},
 	{"X-Hub-Signature", "sha1=", sha1.New},
 }
@@ -179,8 +182,11 @@ func validWebhookSignature(h http.Header, body []byte, secret string) bool {
 // prefix ("sha256=") is optional so both header styles work.
 func hmacMatches(sig string, body []byte, secret string, hash func() hash.Hash, prefix string) bool {
 	sig = strings.TrimSpace(sig)
-	if prefix != "" {
-		sig = strings.TrimPrefix(sig, prefix)
+	// The prefix ("sha256=") is optional so both header styles work, and the
+	// comparison is case-insensitive because a proxy or SDK may spell it
+	// "SHA256=" while the digest itself is hex either way.
+	if prefix != "" && len(sig) >= len(prefix) && strings.EqualFold(sig[:len(prefix)], prefix) {
+		sig = sig[len(prefix):]
 	}
 	want := hmac.New(hash, []byte(secret))
 	want.Write(body)

@@ -9,13 +9,23 @@ Type=simple
 User=ghome
 Group=ghome
 
+# Defaults for this unit; EnvironmentFile below overrides them, so an
+# environment file written for an older release still gets the same loopback
+# address and StateDirectory cache path instead of silently binding all
+# interfaces.
+Environment=GHOME_LISTEN=127.0.0.1:8080
+Environment=GHOME_CACHE_FILE=/var/lib/ghome/cache.yaml
+
 # All configuration lives in this file: copy ghome.env.example, fill it in,
 # then `chmod 600` it because it holds your Gitea token.
 EnvironmentFile=/etc/ghome/ghome.env
 
-# Every flag can also come from the environment, so no secrets end up in the
-# process list.
-ExecStart=/usr/local/bin/ghome --listen=127.0.0.1:8080 --cache-file=/var/lib/ghome/cache.yaml
+# No configuration flags on this line. A flag here is parsed after the
+# environment file and would silently override the same GHOME_* value -- so
+# editing GHOME_LISTEN or GHOME_CACHE_FILE in ghome.env would look like it did
+# nothing. The example environment file already sets the loopback listen
+# address and the StateDirectory cache path used by this unit.
+ExecStart=/usr/local/bin/ghome
 
 Restart=always
 RestartSec=3

@@ -5,9 +5,9 @@
 #
 # Where things go:
 #
-#   * Every *setting* lives in ghome.env, which this file reads as env_file.
-#     That is the complete configuration surface -- there are 18 variables and
-#     the example file documents all of them.
+#   * Every *setting* is documented in ghome.env, which this file reads as
+#     env_file. The two values below are container-specific overrides: the
+#     shared file carries the systemd listen address and cache path.
 #   * Anything that needs a host directory needs a volume here as well, and the
 #     two halves have to agree on the path *inside* the container.
 #   * One-shot actions (--dump-web, --healthcheck) are not settings and have no
@@ -28,8 +28,16 @@ services:
       - ./ghome.env
 
     environment:
-      # Only paths that are about *this container* belong here; everything else
-      # comes from ghome.env. These uncomment together with their volume below.
+      # Only settings whose value is about *this container* belong here;
+      # everything else comes from ghome.env. These uncomment together with
+      # their volume below.
+      #
+      # ghome.env is shared with the systemd unit and therefore says
+      # GHOME_LISTEN=127.0.0.1:8080 (behind nginx on the host). Inside the
+      # container that address would make the published port unreachable, so it
+      # is overridden here. The image's own default is the same :8080, but an
+      # explicit value here documents why it differs from the shared file.
+      GHOME_LISTEN: ":8080"
       GHOME_CACHE_FILE: /data/cache.yaml
       # GHOME_WEB_DIR: /srv/web
       # GHOME_ICON_DIR: /srv/icons

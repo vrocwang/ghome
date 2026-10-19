@@ -58,7 +58,8 @@ ghome --source=forgejo \
 ```
 
 用环境变量而不是命令行参数，是为了让 token 不出现在 `ps` 里。同一组值也可以写进从
-`deploy/ghome.env.example` 抄来的文件，systemd 和 Docker 都读它。
+`deploy/ghome.env.example` 抄来的文件：systemd 直接读它，Docker 通过 compose 的 `env_file` 读它
+（compose 会把监听地址和缓存路径换成容器内的值）。
 
 ### 3. 配 webhook（"秒级"的来源）
 
@@ -135,7 +136,9 @@ groups:
 解析成布尔，写成别的就是字符串或整数。拒绝的理由不是严格主义：这些字段都可省略，而 `private`
 的默认方向是**公开**，把读不懂的 `"true"` 猜成别的就等于把一个藏着的链接挂出去。所以报错会点
 名是哪个字段、在第几行（`groups[0].private: expected true or false (line 12)`），改一次就好。
-链接与分组里的文本字段两侧空白会被去掉；`site` 下的标题、副标题、logo、页脚不去动。
+链接、分组里的文本字段，以及 `site.title` / `site.logo` 两侧空白会被去掉；`site.subtitle` 与
+`site.footer` 保持原样。logo 可以是任意长度的图片 URL（http(s)、`data:image/` 或 `/` 开头的
+同源路径）；只有文字 logo 受 32 字符上限约束。
 `probe: false` 与"非 http(s) 链接本来就不探测"是一件事的两种来源：两者都会让该链接既不进
 探测列表、也不显示状态点。
 

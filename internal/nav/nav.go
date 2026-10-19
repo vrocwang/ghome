@@ -21,7 +21,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -467,6 +469,14 @@ func Parse(data []byte) (*Config, []string, error) {
 	if len(p) > 0 {
 		return nil, warnings, errors.New(strings.Join(p, "; "))
 	}
+
+	// Warnings are part of the watcher's change fingerprint, so the same
+	// document has to produce the same slice. normalizeStyle walks maps while
+	// it builds some of them, and Go randomises map iteration: without this
+	// sort, a config with two bad style values would look "changed" to the
+	// watcher on roughly every other poll -- bumping updatedAt and waking every
+	// connected browser for a document nobody edited.
+	sort.Strings(warnings)
 	return &c, warnings, nil
 }
 
@@ -561,6 +571,13 @@ func collectUnknownFields(data []byte) ([]string, error) {
 
 	var probe Config
 	err := dec.Decode(&probe)
+	if errors.Is(err, io.EOF) {
+		// An empty document (or one holding only comments) has no fields to
+		// inspect. Let it through to normalize, which gives the actionable
+		// "needs at least one group containing at least one link" message
+		// instead of a bare yaml EOF.
+		return nil, nil
+	}
 	if err == nil {
 		return nil, nil
 	}
@@ -643,10 +660,13 @@ func (c *Config) normalize() ([]string, error) {
 		c.Site.Title = DefaultTitle
 	}
 	// The logo is the one free-text field that becomes an image or a header
-	// glyph, and it was the only icon-shaped value with no check at all.
+	// glyph. Image URLs are unbounded in practice (a CDN path easily exceeds a
+	// glyph's four characters), so only a text logo is held to the glyph-length
+	// limit; capping URLs here used to discard perfectly valid logos with a
+	// warning that even called them an image url.
 	c.Site.Logo = strings.TrimSpace(c.Site.Logo)
-	if len([]rune(c.Site.Logo)) > maxLogoRunes {
-		warn("site.logo: %d characters is too long to be a glyph or an image url, ignored", len([]rune(c.Site.Logo)))
+	if c.Site.Logo != "" && !isImageURL(c.Site.Logo) && len([]rune(c.Site.Logo)) > maxLogoRunes {
+		warn("site.logo: %d characters is too long for a text logo, ignored", len([]rune(c.Site.Logo)))
 		c.Site.Logo = ""
 	}
 

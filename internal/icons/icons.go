@@ -408,6 +408,14 @@ func (r *Resolver) download(ctx context.Context, iconURL *url.URL) (Icon, error)
 	// host would then leak a socket per fetch.
 	defer func() { _ = resp.Body.Close() }()
 
+	// A 404 (or 5xx) is a failure even when the body happens to sniff as an
+	// image: caching an error page under the icon endpoint is how a broken host
+	// becomes permanent for the life of the process, because failures are not
+	// retried.
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return Icon{}, fmt.Errorf("icon request returned HTTP %d", resp.StatusCode)
+	}
+
 	// One byte past the cap so an oversized body is rejected instead of being
 	// silently cached as a truncated image.
 	data, err := io.ReadAll(io.LimitReader(resp.Body, r.opts.MaxBytes+1))
@@ -443,6 +451,23 @@ func (r *Resolver) local(host string) (Icon, bool) {
 	return Icon{}, false
 }
 
+// localIconPath names the file local() would read for host, if any. It applies
+// the same size rule and extension order, and is shared with hasLocal and
+// LocalIcons so the startup count cannot disagree with what a lookup serves.
+func localIconPath(dir, host string, maxBytes int64) (string, bool) {
+	if dir == "" || !safeHostName(host) {
+		return "", false
+	}
+	for _, ext := range localExts {
+		path := filepath.Join(dir, host+ext)
+		info, err := os.Stat(path)
+		if err == nil && !info.IsDir() && info.Size() > 0 && info.Size() <= maxBytes {
+			return path, true
+		}
+	}
+	return "", false
+}
+
 // hasLocal reports whether Dir holds an icon for host, without reading the
 // bytes. Warm uses it to skip a host that local() would answer before the
 // network is ever consulted.
@@ -452,16 +477,8 @@ func (r *Resolver) local(host string) (Icon, bool) {
 // "handled locally" would only skip the warm pass and make the first page load
 // pay for the fetch instead. host is expected lowercased, as local() takes it.
 func (r *Resolver) hasLocal(host string) bool {
-	if r.opts.Dir == "" || !safeHostName(host) {
-		return false
-	}
-	for _, ext := range localExts {
-		info, err := os.Stat(filepath.Join(r.opts.Dir, host+ext))
-		if err == nil && !info.IsDir() && info.Size() > 0 && info.Size() <= r.opts.MaxBytes {
-			return true
-		}
-	}
-	return false
+	_, ok := localIconPath(r.opts.Dir, host, r.opts.MaxBytes)
+	return ok
 }
 
 // readLocal reads one local icon, held to the same size cap as a fetched one so
@@ -743,12 +760,17 @@ func newClient(timeout time.Duration, allowed func(string) bool) *http.Client {
 	}
 }
 
-// LocalIcons reports how many files in dir are ones this resolver would
-// actually use.
+// LocalIcons reports how many hosts in dir this resolver would actually serve
+// an icon for.
 //
 // It exists so startup can tell "the flag was passed" apart from "the flag is
 // doing something". Those differ by exactly one typo, and a typo'd --icon-dir
 // is otherwise invisible: every lookup simply falls through to the network.
+//
+// It resolves each candidate host through localIconPath rather than counting
+// files: a host with both .svg and .png still gets one icon, and a file whose
+// spelling the resolver would never try (an uppercase name on a case-sensitive
+// filesystem) must not inflate the count.
 func LocalIcons(dir string) (int, error) {
 	if dir == "" {
 		return 0, nil
@@ -769,7 +791,7 @@ func LocalIcons(dir string) (int, error) {
 	for _, ext := range localExts {
 		suffixes[ext] = true
 	}
-	count := 0
+	hosts := make(map[string]struct{}, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -778,18 +800,18 @@ func LocalIcons(dir string) (int, error) {
 		if !suffixes[ext] {
 			continue
 		}
-		host := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
-		if !safeHostName(strings.ToLower(host)) {
+		host := strings.ToLower(strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())))
+		if !safeHostName(host) {
 			continue
 		}
-		// The size rule local() and readLocal apply, or the count would include
-		// a file the resolver refuses -- and the startup line would report an
-		// icon for a host that still has to fetch one.
-		info, err := entry.Info()
-		if err != nil || info.Size() <= 0 || info.Size() > defaultMaxBytes {
-			continue
+		hosts[host] = struct{}{}
+	}
+
+	count := 0
+	for host := range hosts {
+		if _, ok := localIconPath(dir, host, defaultMaxBytes); ok {
+			count++
 		}
-		count++
 	}
 	return count, nil
 }

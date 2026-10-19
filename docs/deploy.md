@@ -42,17 +42,19 @@ docker run -d --name ghome \
   ghome
 ```
 
-镜像自带的默认参数是 `--listen=:8080 --cache-file=/data/cache.yaml`，所以上面不用重复写。
+镜像用环境变量设了两个容器内默认值：`GHOME_LISTEN=:8080` 和
+`GHOME_CACHE_FILE=/data/cache.yaml`，所以上面不用重复写。它们只是默认值，`-e` 可以覆盖。
 
-> **坑一：给 `docker run` 传任何参数会整体替换掉这些默认值。**
-> `docker run ghome --source=file` 会丢掉 `--listen`，容器起来就不监听任何端口。要覆盖就写全：
-> `docker run -p 8080:8080 ghome --listen=:8080 --cache-file=/data/cache.yaml --source=file`
+> **优先用环境变量，别用命令行参数改地址。**
+> 镜像的 `HEALTHCHECK` 跑的是 `/ghome --healthcheck`，它**不继承**你的命令行参数，只读环境变量。
+> 所以如果你用 `--listen=:9000` 或 `--base-path=/nav` 这样的参数去改地址，进程会照做，但健康检查
+> 仍会去探默认的 `:8080/healthz`，结果永远是不健康。用 `-e GHOME_LISTEN=:9000` /
+> `-e GHOME_BASE_PATH=/nav` 就没有这个问题，而这也正是十二要素应用的推荐姿势。
 
-> **坑二：优先用环境变量，别用命令行参数。**
-> 镜像的 `HEALTHCHECK` 跑的是 `/ghome --healthcheck`，它**不继承**你的 CMD 参数，只读环境变量。
-> 所以如果你用 `--listen=:9000` 或 `--base-path=/nav` 这样的参数去改地址，健康检查仍会去探
-> 默认的 `:8080/healthz`，结果永远是不健康。用 `GHOME_LISTEN` / `GHOME_BASE_PATH` 就没有这个
-> 问题，而这也正是十二要素应用的推荐姿势。
+> **`ENV` 默认值不会因为传了别的参数而丢失。**
+> 默认值不是写在 CMD 里的 flag，所以 `docker run ghome --source=file` 仍然会监听 `:8080` 并写
+> `/data/cache.yaml`；命令行只覆盖它自己那一项。这和 systemd 的“flag > 环境变量 > 默认值”
+> 是同一条规则。
 
 ### Compose（可选）
 
@@ -62,6 +64,11 @@ docker run -d --name ghome \
 cp deploy/ghome.env.example deploy/ghome.env   # 填 forge 设置和密钥
 docker compose -f deploy/docker-compose.example.yml up -d --build
 ```
+
+共享的 `ghome.env` 里 `GHOME_LISTEN` 是宿主机上的 `127.0.0.1:8080`（给 nginx 用），缓存路径是
+systemd 的 `/var/lib/ghome/cache.yaml`；Compose 文件把这两项覆盖成容器内的 `:8080` 和
+`/data/cache.yaml`，所以同一个文件在两种部署里都能用。改地址时优先改 Compose 的 `environment`，
+而不是 `ghome.env` 里那两行。
 
 ### 健康检查
 
@@ -137,7 +144,7 @@ docker run --rm -u "$(id -u):$(id -g)" \
 只需要改你想改的那个文件，删掉的文件继续跟着二进制走。
 
 **`--healthcheck` 由镜像的 HEALTHCHECK 自己调用**，正常情况下不用管。要在 compose 里覆盖，
-注意它**不继承 CMD 参数、只读环境变量**（上面那个坑二）：
+注意它**不继承命令行参数、只读环境变量**（上面那条“优先用环境变量”）：
 
 ```yaml
 healthcheck:

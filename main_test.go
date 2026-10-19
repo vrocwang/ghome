@@ -241,6 +241,26 @@ func TestProberSupervisorUsesTheConfigCadence(t *testing.T) {
 	p.stop()
 }
 
+// Probing is off by default. It should cost exactly nothing until the config
+// turns it on -- including no goroutine and no ticker in the supervisor.
+func TestDisabledStatusStartsNoProber(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	p := newProber(ctx, store.New(), discardLogger())
+	p.apply(parseCfg(t, "status:\n  enabled: false\n"+minimalNav))
+	if p.current != nil || p.started {
+		t.Fatalf("a prober was started while status was disabled: current=%v started=%v", p.current, p.started)
+	}
+
+	// Turning it on later must still start one.
+	p.apply(parseCfg(t, "status:\n  enabled: true\n  interval: 30s\n"+minimalNav))
+	if p.current == nil || !p.started {
+		t.Fatal("enabling status did not start a prober")
+	}
+	p.stop()
+}
+
 // waitFor is a small polling helper shared by the supervisor tests.
 func waitFor(t *testing.T, timeout time.Duration, what string, cond func() bool) {
 	t.Helper()
@@ -455,6 +475,67 @@ func TestEnvExampleMatchesTheConfigurationSurface(t *testing.T) {
 	}
 }
 
+// flag.PrintDefaults prints a StringVar's default, and these flags take their
+// default from the environment. Registering a secret with StringVar therefore
+// makes `GHOME_FORGE_TOKEN=... ghome --help` print the token. fs.Func has no
+// printable default, so it is the only safe registration for these three.
+func TestSecretFlagsCannotLeakThroughHelp(t *testing.T) {
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatalf("read main.go: %v", err)
+	}
+	for _, name := range []string{"forge-token", "webhook-secret", "admin-token"} {
+		if regexp.MustCompile(`fs\.StringVar\(&o\.\w+,\s*"` + name + `"`).MatchString(string(src)) {
+			t.Errorf("--%s is registered with StringVar, so its environment value would be printed by --help", name)
+		}
+		if !strings.Contains(string(src), `fs.Func("`+name+`"`) {
+			t.Errorf("--%s is not registered with fs.Func", name)
+		}
+	}
+}
+
+// The deployment samples promise that the GHOME_* environment is the
+// configuration surface. A configuration flag on the image's CMD line or the
+// unit's ExecStart is parsed after the environment and silently overrides it,
+// which made GHOME_LISTEN / GHOME_CACHE_FILE look editable when they were not.
+func TestDeploymentSamplesDoNotOverrideTheEnvironmentWithFlags(t *testing.T) {
+	dockerfile, err := os.ReadFile("Dockerfile")
+	if err != nil {
+		t.Fatalf("read Dockerfile: %v", err)
+	}
+	docker := string(dockerfile)
+	for _, want := range []string{"ENV GHOME_LISTEN=:8080", "GHOME_CACHE_FILE=/data/cache.yaml"} {
+		if !strings.Contains(docker, want) {
+			t.Errorf("Dockerfile does not set %s as an environment default", want)
+		}
+	}
+	for _, line := range strings.Split(docker, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "CMD ") &&
+			(strings.Contains(trimmed, "--listen") || strings.Contains(trimmed, "--cache-file")) {
+			t.Errorf("Dockerfile CMD carries configuration flags, which override the environment: %s", trimmed)
+		}
+	}
+
+	unit, err := os.ReadFile("deploy/ghome.service")
+	if err != nil {
+		t.Fatalf("read deploy/ghome.service: %v", err)
+	}
+	for _, line := range strings.Split(string(unit), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "ExecStart=") && strings.Contains(line, "--") {
+			t.Errorf("ghome.service ExecStart carries configuration flags, which override EnvironmentFile: %s", line)
+		}
+	}
+
+	compose, err := os.ReadFile("deploy/docker-compose.example.yml")
+	if err != nil {
+		t.Fatalf("read compose example: %v", err)
+	}
+	if !strings.Contains(string(compose), `GHOME_LISTEN: ":8080"`) {
+		t.Error("compose does not override GHOME_LISTEN for the container's published port")
+	}
+}
+
 // The README's flag table is what an operator actually reads, and it had drifted
 // down to 9 of 21 flags while the rest survived only in prose. Prose is not a
 // reference: "where do I set this" was a real question asked of this project,
@@ -474,7 +555,12 @@ func TestReadmeDocumentsEveryFlag(t *testing.T) {
 		FindAllStringSubmatch(string(src), -1) {
 		declared[m[1]] = true
 	}
-	if len(declared) < 15 {
+	// Secrets use fs.Func so that PrintDefaults cannot echo an environment
+	// value; they still have to be in the same table.
+	for _, m := range regexp.MustCompile(`fs\.Func\(\s*"([^"]+)"`).FindAllStringSubmatch(string(src), -1) {
+		declared[m[1]] = true
+	}
+	if len(declared) < 18 {
 		t.Fatalf("found only %d flags in main.go; the pattern is wrong", len(declared))
 	}
 

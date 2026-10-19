@@ -688,6 +688,33 @@ func TestContentTypeSniffing(t *testing.T) {
 	}
 }
 
+func TestNonOKResponseIsNotCachedAsAnIcon(t *testing.T) {
+	// An error page that still says image/png is the dangerous shape: without a
+	// status check it would be cached as this host's icon for the life of the
+	// process, because failures are not retried.
+	s := newSite(t, map[string]http.HandlerFunc{
+		"/favicon.ico": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "image/png")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write(pngBytes)
+		},
+	})
+	r := testResolver(t, Options{})
+	r.Allow([]string{s.URL})
+
+	if _, ok := r.Lookup(context.Background(), s.URL); ok {
+		t.Fatal("Lookup() accepted an image body from a 404 response")
+	}
+	// The negative result is remembered (failures are not retried), but it is
+	// remembered as "no icon", not as the error page's bytes.
+	if icon, ok, fresh := r.get(s.URL); !fresh || ok || len(icon.Data) != 0 {
+		t.Errorf("cached result = (%d bytes, ok=%v, fresh=%v), want a remembered miss", len(icon.Data), ok, fresh)
+	}
+	if got := s.hits("/favicon.ico"); got != 1 {
+		t.Errorf("upstream requests = %d, want 1", got)
+	}
+}
+
 func TestLRUBoundsEntries(t *testing.T) {
 	s := iconSite(t)
 	r := testResolver(t, Options{MaxEntries: 3})
@@ -884,6 +911,7 @@ func TestLocalIconsCountsOnlyUsableFiles(t *testing.T) {
 	}
 
 	write("a.example.svg", []byte("<svg/>"))
+	write("a.example.png", []byte("x")) // same host, lower-priority extension
 	write("b.example.png", []byte("x"))
 	write("c.example.ico", []byte("x"))
 	write("notes.txt", []byte("ignored: wrong extension"))
@@ -896,8 +924,10 @@ func TestLocalIconsCountsOnlyUsableFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LocalIcons() error = %v", err)
 	}
+	// Three hosts, not four files: a.example has both .svg and .png, and the
+	// resolver only ever serves one icon per host.
 	if got != 3 {
-		t.Errorf("LocalIcons() = %d, want 3 (only the three usable icon files)", got)
+		t.Errorf("LocalIcons() = %d, want 3 hosts", got)
 	}
 }
 

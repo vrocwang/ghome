@@ -9,8 +9,11 @@
 .github
 
 # Local build output. dist/ alone is ~29 MB of cross-compiled binaries.
+# .gocache/ is the repository-local build cache (GOCACHE=$PWD/.gocache), which
+# is usually tens of megabytes and has no business in a build context.
 bin/
 dist/
+.gocache/
 
 # Not compiled into anything.
 docs/
@@ -18,6 +21,11 @@ scripts/
 deploy/
 *.md
 !README.md
+
+# Local environment files (deploy/ghome.env is covered by deploy/ above) can
+# hold the forge token and the webhook secret; they must not reach the build
+# context even though the runtime stage would not copy them into the image.
+*.env
 
 # Sample configuration and the developer's own nav.yaml, which lives at the
 # repository root and therefore changes on every local edit. The binary reads

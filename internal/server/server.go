@@ -358,6 +358,11 @@ type navError struct {
 }
 
 func (s *Server) handleNav(w http.ResponseWriter, r *http.Request) {
+	// Set before either branch: a 503 is exactly as caller-specific as a 200
+	// (the detail may name the current parse failure), and a proxy must not
+	// pin the "not available yet" state.
+	w.Header().Set("Cache-Control", "no-store")
+
 	payload, ok := s.store.Get()
 	if !ok {
 		detail := ""
@@ -370,7 +375,6 @@ func (s *Server) handleNav(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	s.writeJSON(w, http.StatusOK, s.viewFor(r.Context(), bearerToken(r), payload))
 }
 
@@ -852,6 +856,9 @@ type healthState struct {
 // therefore derived from Payload.Public, the same value an anonymous /api/nav
 // would carry.
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	// A monitor wants the current state, not a proxy's copy of it.
+	w.Header().Set("Cache-Control", "no-store")
+
 	payload, ok := s.store.Get()
 	visible := payload.Public()
 
@@ -983,8 +990,9 @@ func (r *statusRecorder) Flush() {
 // debug -- so the traffic is there when it is what you are looking for.
 //
 // The endpoints that *cause* something stay at info: /api/webhook,
-// /api/refresh, /healthz (a monitor's probe), and /api/events (a stream opening
-// or closing is a lifecycle event worth seeing).
+// /api/refresh, and /healthz (a monitor's probe). /api/events opens and closes
+// with each tab, so it is page traffic too and stays at debug; a stream that
+// fails is a 5xx and is still logged at warn.
 var uiTrafficPaths = []string{"/theme.css", "/api/nav", "/api/status"}
 
 // withLogging records one line per request. The level depends on the path and

@@ -541,6 +541,48 @@ func TestAStableWarningIsNotRepublished(t *testing.T) {
 	}
 }
 
+// The same property when the warnings come from the YAML parser itself. Those
+// are built while normalizeStyle walks maps, so without a deterministic order
+// the fingerprint would flip between polls and every connected browser would be
+// woken for a document nobody edited.
+func TestParserWarningsDoNotRepublishEveryPoll(t *testing.T) {
+	const doc = `
+style:
+  accent: "notacolor"
+  background: "alsobad"
+  radius: 900
+  width: 10
+  density: chunky
+groups:
+  - name: x
+    links:
+      - name: a
+        url: https://a.example.com
+`
+	src := &fakeSource{}
+	src.set(doc, "rev-warn")
+	st := store.New()
+	w := New(src, st, time.Minute, discardLogger())
+
+	if err := w.refresh(context.Background()); err != nil {
+		t.Fatalf("refresh() error = %v", err)
+	}
+	if len(mustWarnings(t, st)) < 5 {
+		t.Fatalf("warnings = %v, want one per bad style token", mustWarnings(t, st))
+	}
+
+	updates := 0
+	w.OnUpdate = func(*nav.Config) { updates++ }
+	for i := 0; i < 20; i++ {
+		if err := w.refresh(context.Background()); err != nil {
+			t.Fatalf("refresh() error = %v", err)
+		}
+	}
+	if updates != 0 {
+		t.Errorf("OnUpdate ran %d times for an unchanged document, want 0", updates)
+	}
+}
+
 func mustWarnings(t *testing.T, st *store.Store) []string {
 	t.Helper()
 	payload, ok := st.Get()

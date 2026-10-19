@@ -58,7 +58,7 @@
 | `GET` | `/api/nav` | 当前配置 + 版本元信息；尚未加载到配置时返回 503 |
 | `GET` | `/api/status` | 探测结果；未开启探测时返回 `{"enabled":false}` 而不是错误 |
 | `GET` | `/api/icon?h=<host>` | 图标代理。仅限配置里出现过的 host，响应带沙箱 CSP。`--icon-fetch=off` 时只回答 `--icon-dir` 里有文件的 host，其余 404（前端据此渲染首字母头像） |
-| `GET` | `/api/events` | SSE 流。连上先发 `hello`，之后每次变更发 `changed`，每 25 秒发一条 `ping` 保活。三个事件的 data 都带 `revision` 与 `changes`（store 的广播计数）；前端靠 `changes` 判断"我不在的时候有没有发生过事"——只比 `revision` 会漏掉只改了 `custom.css` 的推送和探测结果的变化。`ping` 是有名事件而不是注释帧：EventSource 不会把注释交给 JS，那样一条被 NAT 悄悄掐断的连接看起来永远健康。并发上限 256，超出返回 503（一个标签页一条，正常远够；`/healthz` 的 `subscribers` 是当前数） |
+| `GET` | `/api/events` | SSE 流。连上先发 `hello`，之后每次变更发 `changed`，每 25 秒发一条 `ping` 保活。`hello` 与 `changed` 的 data 带 `revision` 与 `changes`（store 的广播计数），`ping` 的 data 是 `{}`（只用来证明连接还活着）；前端靠 `changes` 判断"我不在的时候有没有发生过事"——只比 `revision` 会漏掉只改了 `custom.css` 的推送和探测结果的变化。`ping` 是有名事件而不是注释帧：EventSource 不会把注释交给 JS，那样一条被 NAT 悄悄掐断的连接看起来永远健康。并发上限 256，超出返回 503（一个标签页一条，正常远够；`/healthz` 的 `subscribers` 是当前数） |
 | `POST` | `/api/webhook` | Gitea 推送回调，HMAC 校验 |
 | `POST` | `/api/refresh` | 手动触发重载，需要 `Authorization: Bearer <admin-token>` |
 | `GET` | `/healthz` | 健康检查，见下 |

@@ -1215,6 +1215,22 @@ func TestWebhookAcceptsForgejoHeaders(t *testing.T) {
 			want: http.StatusAccepted,
 		},
 		{
+			name: "gitea signature with the github-style prefix",
+			headers: map[string]string{
+				"X-Gitea-Event":     "push",
+				"X-Gitea-Signature": "SHA256=" + sign(t, pushMain, "s3cret"),
+			},
+			want: http.StatusAccepted,
+		},
+		{
+			name: "forgejo signature with the github-style prefix",
+			headers: map[string]string{
+				"X-Forgejo-Event":     "push",
+				"X-Forgejo-Signature": "sha256=" + sign(t, pushMain, "s3cret"),
+			},
+			want: http.StatusAccepted,
+		},
+		{
 			name: "forgejo signature that does not verify",
 			headers: map[string]string{
 				"X-Forgejo-Event":     "push",

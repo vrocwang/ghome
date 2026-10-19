@@ -492,7 +492,8 @@ func TestIconValidation(t *testing.T) {
 // The site logo is rendered as an image when it looks like a url and as text
 // otherwise, and it was the one icon-shaped value with no validation at all.
 func TestSiteLogoIsBounded(t *testing.T) {
-	for _, ok := range []string{"🧭", "My Nav", "https://cdn.example.com/logo.png", "/assets/logo.svg"} {
+	longImage := "https://cdn.example.com/assets/branding/2026/primary-logo-with-a-long-name.svg"
+	for _, ok := range []string{"🧭", "My Nav", "https://cdn.example.com/logo.png", "/assets/logo.svg", longImage} {
 		cfg := mustParse(t, "site:\n  logo: \""+ok+"\"\ngroups:\n  - name: x\n    links:\n      - name: a\n        url: https://a.example.com\n")
 		if cfg.Site.Logo != ok {
 			t.Errorf("logo %q was dropped", ok)
@@ -511,6 +512,49 @@ func TestSiteLogoIsBounded(t *testing.T) {
 	cfg = mustParse(t, "site:\n  logo: \"  🧭  \"\ngroups:\n  - name: x\n    links:\n      - name: a\n        url: https://a.example.com\n")
 	if cfg.Site.Logo != "🧭" {
 		t.Errorf("logo = %q, want it trimmed", cfg.Site.Logo)
+	}
+}
+
+// The watcher's fingerprint includes warnings, so an identical document must
+// produce an identical warning slice. normalizeStyle derives some warnings from
+// map iteration; Go randomises that order.
+func TestWarningsAreDeterministic(t *testing.T) {
+	doc := `
+style:
+  accent: "notacolor"
+  background: "alsobad"
+  radius: 900
+  width: 10
+  density: chunky
+` + minimalDoc
+
+	var first []string
+	for i := 0; i < 100; i++ {
+		_, warnings := parseWithWarnings(t, doc)
+		if i == 0 {
+			first = warnings
+			continue
+		}
+		if !slices.Equal(warnings, first) {
+			t.Fatalf("warning order changed between identical parses:\n first: %v\n then:  %v", first, warnings)
+		}
+	}
+	if !slices.IsSorted(first) {
+		t.Errorf("warnings are not sorted: %v", first)
+	}
+	if len(first) < 5 {
+		t.Fatalf("warnings = %v, want one per bad style token", first)
+	}
+}
+
+// An empty file is a common first-run mistake, and "no links found" tells the
+// author what to add; a bare yaml EOF does not.
+func TestEmptyDocumentIsReportedAsHavingNoLinks(t *testing.T) {
+	for _, doc := range []string{"", "# just a comment\n", "   \n  \n"} {
+		_, _, err := Parse([]byte(doc))
+		if err == nil || !strings.Contains(err.Error(), "no links found") {
+			t.Errorf("Parse(%q) error = %v, want the no-links message", doc, err)
+		}
 	}
 }
 

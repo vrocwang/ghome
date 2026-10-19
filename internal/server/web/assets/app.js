@@ -60,6 +60,11 @@
     dotNodes: [],     // { url, el } so status updates can patch in place
     renderedRev: null,
     renderedThemeRev: null,
+    // Which enabled/disabled state the last full render used. Status arrives in
+    // its own response, so it can be enabled after a render that drew no dots
+    // (or disabled after one that did). Patching existing dot nodes cannot fix
+    // either direction; the transition has to re-render.
+    renderedStatusEnabled: null,
     // The private view is per request and deliberately not part of the
     // revision, so it needs a key of its own: unlocking changes the response
     // without moving meta.revision, and gating the redraw on the revision alone
@@ -275,6 +280,14 @@
     // with a result yet, or the first minute of a fresh page reads "全部正常".
     var known = Math.max(targetCount(), total);
 
+    // Status can be enabled with nothing probeable (every link is ssh:, mailto:
+    // or probe: false). Showing "探测中…" forever for a set that will never be
+    // probed is worse than hiding an affordance that has nothing to say.
+    if (known === 0) {
+      els.healthPill.hidden = true;
+      return;
+    }
+
     var problems = known - up;
     els.healthText.textContent = total ? up + '/' + known + ' 在线' : '探测中…';
     els.healthDot.className = 'dot ' + (down > 0 ? 'down' : (problems > 0 ? 'unknown' : 'up'));
@@ -287,6 +300,17 @@
   // Status updates patch the existing dots instead of re-rendering, so a probe
   // round every minute does not disturb scroll position or selection.
   function applyStatus() {
+    var enabled = !!(state.status && state.status.enabled);
+    if (enabled !== state.renderedStatusEnabled) {
+      // Status was enabled (or disabled) after the last full render. Existing
+      // dots cannot be patched into existence or removed here: a status
+      // response that failed during the first load used to leave the page with
+      // no lights for good, because every later response found zero dotNodes
+      // and the config revision had not moved.
+      if (state.config) renderContent();
+      renderHealthPill();
+      return;
+    }
     state.dotNodes.forEach(function (entry) {
       // A dot only exists when status is enabled (statusDot), and loading a
       // config with it disabled goes through render(), which drops them.
@@ -492,6 +516,7 @@
     var tokens = state.query.toLowerCase().split(/\s+/).filter(Boolean);
     var revision = cfg.meta && cfg.meta.revision;
 
+    state.renderedStatusEnabled = !!(state.status && state.status.enabled);
     state.visible = [];
     state.dotNodes = [];
     state.selected = -1;
@@ -881,14 +906,18 @@
     state.lastFetch = Date.now();
 
     if (stale) {
-      // This response lost a race. It must not render, but it may still be
-      // holding a stylesheet revision the newer request never saw -- the theme
-      // revision moves on its own, so an SSE event that changes the config can
-      // beat the browser's copy of custom.css. Handing that marker back to
-      // "unknown" costs one extra applyThemeSheet and closes the window.
+      // This response lost a race. It must not overwrite a newer render, but it
+      // may still be holding a stylesheet revision the newer request never saw
+      // -- the theme revision moves on its own, so an SSE event that changes the
+      // config can beat the browser's copy of custom.css. Handing that marker
+      // back to "unknown" costs one extra applyThemeSheet and closes the window.
       var seen = (fetchedConfig && fetchedConfig.meta && fetchedConfig.meta.themeRevision) || null;
       if (seen && seen !== state.renderedThemeRev) state.renderedThemeRev = null;
-      return false;
+      // The one exception to "newer wins": nothing is on screen yet and this
+      // older response actually succeeded. That happens when the initial load
+      // races the hello frame and the newer request fails -- dropping a usable
+      // config would leave the page on the retry screen for no reason.
+      if (state.config || navError) return false;
     }
 
     if (navError) {
@@ -1140,7 +1169,10 @@
         }
         return;
       }
-      if (key.length !== 1) return;
+      // A single character, counted in code points rather than UTF-16 code
+      // units: an emoji is one character to the config validator but length 2
+      // to String#length, and the old check silently made such a hotkey dead.
+      if (Array.from(key).length !== 1) return;
 
       // A link's own hotkey wins over the global ones, so a config can claim
       // any key it likes.
@@ -1198,10 +1230,12 @@
     wireUnlock();
     updateThemeLabel();
     renderSkeletons();
-    // Live updates must not depend on the first fetch succeeding: chaining off
-    // load() alone meant one bad first response left the page with no SSE and
-    // no fallback poll, so it could never recover on its own.
-    load({ silent: false }).catch(function () {}).then(connect);
+    // Start live updates without waiting for the first fetch. Chaining them off
+    // load() meant a first response that *hung* (rather than failed) left the
+    // page with no stream and no fallback poll, so it could never recover on
+    // its own. Both calls are async; neither blocks the other.
+    load({ silent: false }).catch(function () {});
+    connect();
   }
 
   init();
