@@ -1,4 +1,8 @@
-# syntax=docker/dockerfile:1
+# A plain Dockerfile on purpose: no BuildKit syntax directive.
+# This file uses no BuildKit-frontend-only syntax, and on a network that cannot
+# reach Docker Hub a directive here would make `docker build` time out before
+# the first instruction runs. The `golang:` base image still has to be pullable
+# (or already present locally); see docs/deploy.md for the offline/mirror note.
 
 # Build a static binary, then ship only that binary and a CA bundle.
 #

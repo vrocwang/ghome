@@ -504,6 +504,16 @@ func TestDeploymentSamplesDoNotOverrideTheEnvironmentWithFlags(t *testing.T) {
 		t.Fatalf("read Dockerfile: %v", err)
 	}
 	docker := string(dockerfile)
+	// The syntax directive makes BuildKit pull docker/dockerfile:1 from Docker
+	// Hub before it even reads this file. Nothing here needs that frontend, and
+	// on a network that cannot reach Docker Hub it turns a local build into a
+	// 30-second timeout. Only a line starting with the directive counts; the
+	// comment above the file explains why it is absent.
+	for _, line := range strings.Split(docker, "\n") {
+		if strings.HasPrefix(line, "# syntax=") {
+			t.Error("Dockerfile declares a BuildKit frontend; this file needs no syntax directive")
+		}
+	}
 	for _, want := range []string{"ENV GHOME_LISTEN=:8080", "GHOME_CACHE_FILE=/data/cache.yaml"} {
 		if !strings.Contains(docker, want) {
 			t.Errorf("Dockerfile does not set %s as an environment default", want)

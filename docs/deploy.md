@@ -42,6 +42,11 @@ docker run -d --name ghome \
   ghome
 ```
 
+> **构建时拉不到镜像。** Dockerfile 不声明 `# syntax=docker/dockerfile:1`，所以不会为了
+> BuildKit 前端单独访问 Docker Hub；唯一的外部镜像依赖是编译阶段的 `golang:1.26-alpine`。
+> 如果它仍然超时，配置 registry mirror，或先 `docker pull golang:1.26-alpine`（离线机器可以
+> `docker load` 一个现成镜像）。运行阶段是 `scratch`，不需要再拉任何镜像。
+
 镜像用环境变量设了两个容器内默认值：`GHOME_LISTEN=:8080` 和
 `GHOME_CACHE_FILE=/data/cache.yaml`，所以上面不用重复写。它们只是默认值，`-e` 可以覆盖。
 
