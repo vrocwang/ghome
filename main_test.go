@@ -690,6 +690,22 @@ func TestCacheRoundTripKeepsTheStylesheet(t *testing.T) {
 	}
 }
 
+// The cache file's name never changes, so it cannot be the revision: theme.css
+// would keep the same cache key across restarts even when the cached bytes (and
+// therefore the style) changed. The revision has to follow the content.
+func TestCacheRevisionFollowsTheContent(t *testing.T) {
+	a := cacheRev([]byte("one"))
+	if a != cacheRev([]byte("one")) {
+		t.Fatal("identical cached bytes produced different revisions")
+	}
+	if a == cacheRev([]byte("two")) {
+		t.Fatal("different cached bytes produced the same revision")
+	}
+	if !strings.HasPrefix(a, "cache:") {
+		t.Errorf("cacheRev() = %q, want the cache: prefix", a)
+	}
+}
+
 // The two tests above match names only, which is how the README table came to
 // claim defaults the program does not use -- a wrong default in a reference
 // table is worse than a missing row, because it looks authoritative. This

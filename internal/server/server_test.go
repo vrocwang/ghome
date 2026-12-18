@@ -340,6 +340,38 @@ func TestHealthEndpointReportsState(t *testing.T) {
 	}
 }
 
+// /api/status answers enabled:false without a StatusSource, even when the
+// config enables probing. /healthz must describe the same reality rather than
+// claiming probes are on while the counters stay at zero.
+func TestHealthzProbesEnabledMatchesStatusEndpoint(t *testing.T) {
+	st := store.New()
+	if err := st.Load([]byte("status:\n  enabled: true\n"+goodDoc), "rev-1", "test"); err != nil {
+		t.Fatalf("store.Load() error = %v", err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		status StatusSource
+		want   bool
+	}{
+		{"no status source", nil, false},
+		{"status source present", fakeStatus{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, _ := newTestServer(t, Options{Store: st, Status: tc.status})
+			rec := httptest.NewRecorder()
+			srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+			var state healthState
+			if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+				t.Fatalf("response is not valid JSON: %v", err)
+			}
+			if state.ProbesEnabled != tc.want {
+				t.Errorf("probesEnabled = %v, want %v", state.ProbesEnabled, tc.want)
+			}
+		})
+	}
+}
+
 func TestManualRefreshNeedsTheAdminToken(t *testing.T) {
 	srv, counter := newTestServer(t, Options{AdminToken: "letmein"})
 

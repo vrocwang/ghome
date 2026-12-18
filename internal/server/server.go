@@ -736,11 +736,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	// for a nav.yaml edit; a push that touched only custom.css moves
 	// themeRevision, and a probe round moves neither. A client comparing only
 	// the revision would sit on a stale stylesheet or stale status lights until
-	// something unrelated happened.
+	// something unrelated happened. The counter itself resets on a process
+	// restart, so the frame carries themeRevision too and the client compares
+	// all three.
 	if payload, ok := s.store.Get(); ok {
-		writeSSE(w, "hello", payload.Meta.Revision, helloBody(payload.Meta.Revision, s.store.Changes()))
+		writeSSE(w, "hello", payload.Meta.Revision,
+			helloBody(payload.Meta.Revision, payload.Meta.ThemeRevision, s.store.Changes()))
 	} else {
-		writeSSE(w, "hello", "", helloBody("", s.store.Changes()))
+		writeSSE(w, "hello", "", helloBody("", "", s.store.Changes()))
 	}
 	flusher.Flush()
 
@@ -761,11 +764,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			if !open {
 				return
 			}
-			rev := ""
+			rev, themeRev := "", ""
 			if payload, ok := s.store.Get(); ok {
 				rev = payload.Meta.Revision
+				themeRev = payload.Meta.ThemeRevision
 			}
-			writeSSE(w, "changed", rev, helloBody(rev, s.store.Changes()))
+			writeSSE(w, "changed", rev, helloBody(rev, themeRev, s.store.Changes()))
 			flusher.Flush()
 		case <-heartbeat.C:
 			writeSSE(w, "ping", "", "{}")
@@ -775,9 +779,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 // helloBody is the state frame both hello and changed carry. changes lets the
-// client tell "I missed nothing" from "something happened while I was away".
-func helloBody(revision string, changes int64) string {
-	return fmt.Sprintf(`{"revision":%q,"changes":%d}`, revision, changes)
+// client tell "I missed nothing" from "something happened while I was away";
+// the two revisions let it do so across a process restart, when the in-memory
+// counter starts over and can coincide with the old value.
+func helloBody(revision, themeRevision string, changes int64) string {
+	return fmt.Sprintf(`{"revision":%q,"themeRevision":%q,"changes":%d}`,
+		revision, themeRevision, changes)
 }
 
 // writeSSE emits one event, stripping newlines that would break the framing.
@@ -882,12 +889,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		state.UpdatedAt = visible.Meta.UpdatedAt
 		state.Groups = visible.Meta.GroupCount
 		state.Links = visible.Meta.LinkCount
-		state.ProbesEnabled = visible.Status.Enabled != nil && *visible.Status.Enabled
+		// Mirrors handleStatus: without a StatusSource the UI is told
+		// enabled:false, so /healthz must not claim probing is on either.
+		state.ProbesEnabled = s.opts.Status != nil &&
+			visible.Status.Enabled != nil && *visible.Status.Enabled
 	} else {
 		state.Status = "starting"
 	}
 
-	if state.ProbesEnabled && s.opts.Status != nil {
+	if state.ProbesEnabled {
 		// Counted against what this caller may see, so the totals cannot report
 		// a service whose link is withheld.
 		up, down := s.opts.Status.StatsFor(visible.VisibleURLs())

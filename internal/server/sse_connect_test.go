@@ -148,4 +148,12 @@ func TestEventStreamHelloCarriesTheNotificationCounter(t *testing.T) {
 	if marker := fmt.Sprintf(`"changes":%d`, want); !strings.Contains(body, marker) {
 		t.Errorf("hello = %q, want it to carry %s", body, marker)
 	}
+	// The counter resets with the process; the client also compares the
+	// revisions, so hello has to carry themeRevision as well as revision.
+	if payload, ok := st.Get(); ok {
+		marker := fmt.Sprintf(`"themeRevision":%q`, payload.Meta.ThemeRevision)
+		if !strings.Contains(body, marker) {
+			t.Errorf("hello = %q, want it to carry %s", body, marker)
+		}
+	}
 }

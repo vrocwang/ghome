@@ -36,6 +36,10 @@
 如果发现 `rejected`，也会把那个已经失效的令牌清掉——此时页面本来就已经按匿名层重绘，不清令牌只会
 让它继续被发出去，并让上一次解锁拿到的探测结果继续挂在右上角。
 
+解锁期间（或令牌因 forge 暂时不可达而留着时）页面每 60 秒做一次 `/api/nav` + `/api/status` 复核，
+不依赖 SSE 是否正常；否则服务端 5 分钟的判定缓存过期后，一个空闲但开着的页面再也不会请求，令牌撤销
+就不会反映到页面上。
+
 `meta.groupCount` / `meta.linkCount` 与 `meta.warnings` 都只描述**这次响应里
 真正有的东西**，所以匿名请求看不出私密分组有几个，也拿不到带条目名的告警。
 
@@ -58,7 +62,7 @@
 | `GET` | `/api/nav` | 当前配置 + 版本元信息；尚未加载到配置时返回 503 |
 | `GET` | `/api/status` | 探测结果；未开启探测时返回 `{"enabled":false}` 而不是错误 |
 | `GET` | `/api/icon?h=<host>` | 图标代理。仅限配置里出现过的 host，响应带沙箱 CSP。`--icon-fetch=off` 时只回答 `--icon-dir` 里有文件的 host，其余 404（前端据此渲染首字母头像） |
-| `GET` | `/api/events` | SSE 流。连上先发 `hello`，之后每次变更发 `changed`，每 25 秒发一条 `ping` 保活。`hello` 与 `changed` 的 data 带 `revision` 与 `changes`（store 的广播计数），`ping` 的 data 是 `{}`（只用来证明连接还活着）；前端靠 `changes` 判断"我不在的时候有没有发生过事"——只比 `revision` 会漏掉只改了 `custom.css` 的推送和探测结果的变化。`ping` 是有名事件而不是注释帧：EventSource 不会把注释交给 JS，那样一条被 NAT 悄悄掐断的连接看起来永远健康。并发上限 256，超出返回 503（一个标签页一条，正常远够；`/healthz` 的 `subscribers` 是当前数） |
+| `GET` | `/api/events` | SSE 流。连上先发 `hello`，之后每次变更发 `changed`，每 25 秒发一条 `ping` 保活。`hello` 与 `changed` 的 data 带 `revision`、`themeRevision` 与 `changes`（store 的广播计数），`ping` 的 data 是 `{}`（只用来证明连接还活着）；前端重连时同时比较 `changes`、`revision` 和 `themeRevision`——只比 `revision` 会漏掉只改了 `custom.css` 的推送和探测结果的变化，只比 `changes` 会在进程重启、计数归零后漏掉新内容，只比两个 revision 又会漏掉状态探测的翻转。`ping` 是有名事件而不是注释帧：EventSource 不会把注释交给 JS，那样一条被 NAT 悄悄掐断的连接看起来永远健康。并发上限 256，超出返回 503（一个标签页一条，正常远够；`/healthz` 的 `subscribers` 是当前数） |
 | `POST` | `/api/webhook` | Gitea 推送回调，HMAC 校验 |
 | `POST` | `/api/refresh` | 手动触发重载，需要 `Authorization: Bearer <admin-token>` |
 | `GET` | `/healthz` | 健康检查，见下 |

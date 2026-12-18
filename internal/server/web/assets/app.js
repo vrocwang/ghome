@@ -9,6 +9,10 @@
   var RECONNECT_DELAY = 5000;  // after the SSE connection is closed
   var STALE_AFTER = 20000;     // refresh on tab focus if older than this
   var HEARTBEAT_TIMEOUT = 70000; // two server heartbeats (25s) plus slack
+  var FETCH_TIMEOUT = 15000;   // a hung request must not hold the page forever
+  var LOAD_RETRY_BASE = 3000;  // retry a failed/hung load with backoff
+  var LOAD_RETRY_MAX = 60000;
+  var PRIVATE_RECHECK_INTERVAL = 60000; // token verdicts expire on the server
   var HUE_COUNT = 10;
   var MAX_BANNER_ITEMS = 4;
 
@@ -77,16 +81,19 @@
     // be dropped instead of dragging the page back to a stale revision.
     loadSeq: 0,
     lastFetch: 0,
-    // The last notification counter this page has acted on. The server sends it
-    // with every frame, and comparing it on reconnect is the only way to notice
-    // a change that moved neither of the two revisions we hold: a stylesheet
-    // only push moves themeRevision, a probe round moves nothing.
+    // The last notification counter this page has acted on. hello/changed carry
+    // it; comparing it on reconnect catches a changed stylesheet or probe result
+    // that moved neither revision. The counter restarts with the process, which
+    // is why hello also compares both revisions.
     serverChanges: null,
     pollTimer: null,
     source: null,
     reconnectTimer: null,
     watchdogTimer: null,
-    toastTimer: null
+    toastTimer: null,
+    loadRetryTimer: null,
+    loadRetryDelay: 0,
+    privateRecheckTimer: null
   };
 
   /* ---------- small helpers ---------- */
@@ -837,7 +844,14 @@
     if (token && (path === 'api/nav' || path === 'api/status')) {
       headers.Authorization = 'Bearer ' + token;
     }
-    var res = await fetch(path, { cache: 'no-store', headers: headers });
+    var request = { cache: 'no-store', headers: headers };
+    // A fetch that never settles used to hold Promise.all(load) forever -- the
+    // page could keep a skeleton with no error and no retry. AbortSignal.timeout
+    // turns that into a normal failure; older browsers keep the old behaviour.
+    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+      request.signal = AbortSignal.timeout(FETCH_TIMEOUT);
+    }
+    var res = await fetch(path, request);
     var body = null;
     try {
       body = await res.json();
@@ -868,6 +882,49 @@
     return (view.locked ? 'locked:' : 'open:') + view.total;
   }
 
+  // A failed or timed-out load must not depend on the next SSE frame to try
+  // again: an update-triggered load that fails while the stream stays healthy
+  // would otherwise leave the page on the old revision forever. Retry with
+  // backoff and reset the backoff only after a fully successful load.
+  function clearLoadRetry() {
+    if (state.loadRetryTimer) {
+      clearTimeout(state.loadRetryTimer);
+      state.loadRetryTimer = null;
+    }
+    state.loadRetryDelay = 0;
+  }
+
+  function scheduleLoadRetry() {
+    if (state.loadRetryTimer) return;
+    var delay = state.loadRetryDelay || LOAD_RETRY_BASE;
+    state.loadRetryDelay = Math.min(delay * 2, LOAD_RETRY_MAX);
+    state.loadRetryTimer = setTimeout(function () {
+      state.loadRetryTimer = null;
+      load({ silent: true });
+    }, delay);
+  }
+
+  // The server caches an OK verdict for five minutes, but a verdict only gets
+  // rechecked when the browser asks again. Once SSE is open the fallback poll is
+  // stopped, so an unlocked page that is simply left open would keep showing
+  // entries after the token was revoked. Revalidate while the private view is
+  // open -- and while a stored token is only waiting out a forge outage
+  // ("unavailable" keeps the token precisely so a later retry can succeed).
+  // Locked/public pages with no pending token pay nothing for this.
+  function syncPrivateRecheck() {
+    var view = state.config && state.config.private;
+    var unlocked = !!(view && !view.locked);
+    var waiting = !!(view && view.locked && storedToken() && view.check === 'unavailable');
+    if ((unlocked || waiting) && !state.privateRecheckTimer) {
+      state.privateRecheckTimer = setInterval(function () {
+        load({ silent: true });
+      }, PRIVATE_RECHECK_INTERVAL);
+    } else if (!unlocked && !waiting && state.privateRecheckTimer) {
+      clearInterval(state.privateRecheckTimer);
+      state.privateRecheckTimer = null;
+    }
+  }
+
   // load() has many callers (SSE, the fallback poll, tab focus, retry, unlock)
   // and none of them are ordered. A response that arrives after a newer one is
   // dropped: rendering it would move the page back to an older revision, and
@@ -888,6 +945,7 @@
     var navError = null;
     var fetchedConfig = null;
     var fetchedStatus = null;
+    var statusFailed = false;
 
     var navPromise = fetchJSON('api/nav').then(function (body) {
       fetchedConfig = body;
@@ -895,10 +953,11 @@
       navError = err;
     });
 
-    // Status is optional: a failure there must never break the page.
+    // Status is optional for rendering, but a failed status fetch still needs
+    // to be retried: the page may be missing its whole status layer otherwise.
     var statusPromise = fetchJSON('api/status').then(function (body) {
       if (body && typeof body.enabled === 'boolean') fetchedStatus = body;
-    }).catch(function () { /* leave the previous status in place */ });
+    }).catch(function () { statusFailed = true; /* leave the previous status in place */ });
 
     await Promise.all([navPromise, statusPromise]);
 
@@ -921,6 +980,7 @@
     }
 
     if (navError) {
+      scheduleLoadRetry();
       if (state.config) {
         if (!options.silent) toast('刷新失败：' + navError.message);
       } else {
@@ -944,6 +1004,7 @@
     }
 
     if (fetchedStatus) state.status = fetchedStatus;
+    syncPrivateRecheck();
 
     var meta = state.config.meta || {};
     var revision = meta.revision;
@@ -989,6 +1050,11 @@
       if (options.notify && themeChanged) toast('样式已更新');
     }
     hideState();
+    if (statusFailed || !fetchedStatus) {
+      scheduleLoadRetry();
+    } else {
+      clearLoadRetry();
+    }
     return true;
   }
 
@@ -1023,6 +1089,12 @@
   // timer is what turns that into "the stream is dead, fall back to polling and
   // reconnect".
   function armWatchdog() {
+    // Any frame proves the stream is alive, so a reconnect scheduled by the
+    // watchdog is no longer needed.
+    if (state.reconnectTimer) {
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = null;
+    }
     clearTimeout(state.watchdogTimer);
     state.watchdogTimer = setTimeout(function () {
       state.watchdogTimer = null;
@@ -1036,15 +1108,19 @@
     state.watchdogTimer = null;
   }
 
-  // frameChanges reads the notification counter every server frame carries. A
-  // frame we cannot read is treated as "unknown", which the caller answers with
-  // a re-read rather than with silence.
-  function frameChanges(event) {
+  // frameInfo reads the notification counter and both revisions every state
+  // frame carries. A frame we cannot read is treated as "unknown", which the
+  // caller answers with a re-read rather than with silence.
+  function frameInfo(event) {
     try {
       var payload = JSON.parse(event.data);
-      return typeof payload.changes === 'number' ? payload.changes : null;
+      return {
+        changes: typeof payload.changes === 'number' ? payload.changes : null,
+        revision: typeof payload.revision === 'string' ? payload.revision : null,
+        themeRevision: typeof payload.themeRevision === 'string' ? payload.themeRevision : null
+      };
     } catch (err) {
-      return null;
+      return { changes: null, revision: null, themeRevision: null };
     }
   }
 
@@ -1073,9 +1149,17 @@
     // next push.
     es.addEventListener('hello', function (event) {
       armWatchdog();
-      var changes = frameChanges(event);
-      if (changes === null || changes !== state.serverChanges) {
-        state.serverChanges = changes;
+      var frame = frameInfo(event);
+      // The counter is not enough across a server restart: it starts again at
+      // zero and can equal the value this page recorded before the restart.
+      // The hello frame also carries both revisions, so compare all three.
+      var revisionMoved = frame.revision === null || state.renderedRev === null ||
+        frame.revision !== state.renderedRev;
+      var themeMoved = frame.themeRevision === null || state.renderedThemeRev === null ||
+        frame.themeRevision !== state.renderedThemeRev;
+      if (frame.changes === null || frame.changes !== state.serverChanges ||
+          revisionMoved || themeMoved) {
+        state.serverChanges = frame.changes;
         load({ silent: true });
       }
     });
@@ -1084,8 +1168,8 @@
     // behind it, so a dropped notification cannot leave one of them stale.
     es.addEventListener('changed', function (event) {
       armWatchdog();
-      var changes = frameChanges(event);
-      if (changes !== null) state.serverChanges = changes;
+      var frame = frameInfo(event);
+      if (frame.changes !== null) state.serverChanges = frame.changes;
       load({ silent: true, notify: true });
     });
 

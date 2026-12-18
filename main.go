@@ -7,6 +7,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,7 +18,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -611,7 +612,7 @@ func loadCache(path string, st *store.Store, log *slog.Logger) {
 	// Restored in one publish, stylesheet included. A nil css means the cache
 	// held none -- which stays distinct from "the cached stylesheet is empty",
 	// because the store keys "no stylesheet" off exactly that nil.
-	if loadErr := st.LoadCache(data, "cache:"+filepath.Base(path), "cache", css, cssRev); loadErr != nil {
+	if loadErr := st.LoadCache(data, cacheRev(data), "cache", css, cssRev); loadErr != nil {
 		log.Warn("ignoring an unusable cache file", "path", path, "error", loadErr)
 		return
 	}
@@ -634,6 +635,16 @@ func cacheCSSPath(cachePath string) string {
 	return strings.TrimSuffix(cachePath, configExt) + cacheCSSSuffix
 }
 
+// cacheRev is a content revision, not the cache file's name. The name is
+// constant across restarts, so using it as the revision meant themeRevision did
+// not move when the cached bytes did; a browser would keep a stale stylesheet
+// after a cache restore. A content hash also makes an open page's hello
+// revision comparison notice a restart from different cache content.
+func cacheRev(data []byte) string {
+	sum := sha256.Sum256(data)
+	return "cache:" + hex.EncodeToString(sum[:])
+}
+
 // loadCachedCSS reads the stylesheet cached alongside the config. A missing file
 // is normal: most configs have no customCss at all.
 func loadCachedCSS(cachePath string) ([]byte, string) {
@@ -642,7 +653,7 @@ func loadCachedCSS(cachePath string) ([]byte, string) {
 	if err != nil || len(data) == 0 {
 		return nil, ""
 	}
-	return data, "cache:" + filepath.Base(cssPath)
+	return data, cacheRev(data)
 }
 
 // saveCache writes atomically so a crash mid-write cannot leave a truncated
