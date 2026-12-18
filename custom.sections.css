@@ -1,7 +1,7 @@
 /* ghome —— 纯 CSS 布局模板：sections
  *
  * 每组占满一行，组标题在左，链接在右自动排成多列；保留分组顺序。
- * 使用：把本文件复制为 custom.css（nav.yaml 的 style.customCss 已固定指向 custom.css）。
+ * 使用：把本文件复制为 custom.css（示例 nav.yaml 当前指向 custom.css；也可以直接把 style.customCss 指向本模板）。
  * ghome 会自动拉取 custom.css，不需要改 nav.yaml 或重启。
  * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
  */

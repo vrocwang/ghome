@@ -265,7 +265,7 @@ style:
 时 `customCss: "custom.css"` 指的是仓库根的 `custom.css`，文件模式下才按 nav.yaml 所在目录解析。
 起点见 [`custom.css.example`](custom.css.example)，里面列了所有可用变量。
 
-示例 `nav.yaml` 的 `style.customCss` 固定指向 `custom.css`，而仓库根还有四个独立的**纯 CSS**
+示例 `nav.yaml` 的 `style.customCss` 当前指向 `custom.css`，而仓库根还有四个独立的**纯 CSS**
 布局模板：
 
 - [`custom.sections.css`](custom.sections.css)：每组占满一行，组标题在左，链接在右自动多列；保留分组顺序。
@@ -273,8 +273,8 @@ style:
 - [`custom.columns.css`](custom.columns.css)：CSS 多列瀑布流；组顺序变成列优先，单个巨组仍可能留白。
 - [`custom.wide.css`](custom.wide.css)：只把链接很多的组拉满整行并在组内分列（`:has()`）。
 
-当前 [`custom.css`](custom.css) 是 sections 的副本。想换样式，直接把对应模板复制/重命名为
-`custom.css`，然后 push `custom.css` 即可；**不需要改 `nav.yaml`**：
+当前 [`custom.css`](custom.css) 是 sections 的副本。想换样式，可以直接把对应模板复制/重命名为
+`custom.css`，然后 push `custom.css`：
 
 ```bash
 cp custom.columns.css custom.css
@@ -282,6 +282,17 @@ git add custom.css && git commit -m "style: 切到 columns 布局" && git push
 ```
 
 也可以直接编辑 `custom.css` 里的 CSS。它们都不需要改 Go 或 JS。
+
+`nav.yaml` 本身也在 git 里、也会被同一套 webhook/轮询同步，所以**另一种等价方式是直接改它指向的
+CSS 文件**，不必复制：
+
+```yaml
+style:
+  customCss: "custom.columns.css"
+```
+
+这两种方式都只加载 `style.customCss` 指到的那一个文件；当前示例指向 `custom.css`，此时
+`custom.columns.css` 等模板不会生效。直接改指向时，`custom.css` 就会被忽略。
 
 **第 3 层：`--dump-web` + `--web-dir`**（要动 DOM 结构或基础样式表时）
 

@@ -19,7 +19,7 @@ style:
   density: comfortable
   cardStyle: soft
   # 布局模板：custom.sections.css / custom.grouped-wall.css /
-  # custom.columns.css / custom.wide.css。选一个复制成 custom.css 即可。
+  # custom.columns.css / custom.wide.css。复制成 custom.css，或直接把下面这行指向模板，都行。
   customCss: "custom.css"
 
 search:

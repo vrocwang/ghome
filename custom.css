@@ -1,6 +1,7 @@
 /* ghome —— 当前启用的自定义样式
  *
- * nav.yaml 的 style.customCss 固定指向本文件；改本文件并 push 即自动同步。
+ * nav.yaml 的 style.customCss 当前指向本文件；改本文件并 push 即自动同步。
+ * 也可以把 nav.yaml 的 style.customCss 直接指向某个模板文件，此时本文件会被忽略。
  * 当前内容是 sections 布局：它来自 custom.sections.css。
  * 换布局：把对应模板复制为本文件，例如
  *   cp custom.columns.css custom.css

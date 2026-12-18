@@ -2,7 +2,7 @@
  *
  * 用 display: contents 把组卡片拆成“组标题 + 统一链接磁贴”，保留分组顺序。
  * display: contents 会改变 box tree；如果目标浏览器有可访问性要求，先实测。
- * 使用：把本文件复制为 custom.css（nav.yaml 已指向 custom.css）。
+ * 使用：把本文件复制为 custom.css（示例 nav.yaml 当前指向 custom.css；也可以直接把 style.customCss 指向本模板）。
  * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
  */
 

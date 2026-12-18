@@ -73,12 +73,21 @@ layout: list        # 单列：每组一行，链接横向排成芯片，最省�
 - [`custom.columns.css`](../custom.columns.css)：CSS 多列瀑布流，空间更紧，但组顺序变成列优先；单个特别长的卡片仍可能造成列间空白。
 - [`custom.wide.css`](../custom.wide.css)：只把链接数量达到阈值的组拉满整行并在组内分列，适合只有一个异常大组的情况（依赖 `:has()`）。
 
-`nav.yaml` 的 `style.customCss` 固定指向 [`custom.css`](../custom.css)，所以换布局不用改
-`nav.yaml`：把对应模板复制成 `custom.css`（也可以直接编辑 `custom.css`），push 后照常由
-webhook 拉取并生效：
+`nav.yaml` 的 `style.customCss` 当前指向 [`custom.css`](../custom.css)。换布局有两种等价方式，
+选其一，push 后都会照常由 webhook 拉取并生效：
 
-```bash
-cp custom.columns.css custom.css
-```
+1. 把对应模板复制成 `custom.css`（也可以直接编辑 `custom.css`）；`nav.yaml` 不用动。
 
-仓库里的 `custom.css` 当前是 sections 模板的副本。
+   ```bash
+   cp custom.columns.css custom.css
+   ```
+
+2. 直接改 `nav.yaml` 里指向的 CSS 文件；`nav.yaml` 本身也在 git 里：
+
+   ```yaml
+   style:
+     customCss: "custom.columns.css"
+   ```
+
+两种方式都只加载 `style.customCss` 指到的那一个文件。仓库里的 `custom.css` 当前是 sections
+模板的副本；如果让 `nav.yaml` 指向别的模板，它就会被忽略。
