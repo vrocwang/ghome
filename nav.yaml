@@ -18,9 +18,9 @@ style:
   radius: 16
   density: comfortable
   cardStyle: soft
-  # 纯 CSS 布局预设：custom.sections.css / custom.grouped-wall.css /
-  # custom.columns.css / custom.wide.css。改这一行文件名就能换布局。
-  customCss: "custom.sections.css"
+  # 布局模板：custom.sections.css / custom.grouped-wall.css /
+  # custom.columns.css / custom.wide.css。选一个复制成 custom.css 即可。
+  customCss: "custom.css"
 
 search:
   enabled: true

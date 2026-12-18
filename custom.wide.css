@@ -1,10 +1,10 @@
-/* ghome —— 纯 CSS 布局预设：wide
+/* ghome —— 纯 CSS 布局模板：wide
  *
  * 只把链接数量达到阈值的组拉满整行，并在组内自动分列。
  * 阈值示例为 16 条：改下方 :nth-child(16) 的数字即可调整。
  * 依赖 :has()（现代 Chrome / Safari / Firefox）；老浏览器不支持时不会生效。
  * 它只改善大组本身，下一行的小组之间仍可能因高度不同留下空白。
- * 启用：把 nav.yaml 的 style.customCss 改成 "custom.wide.css"。
+ * 使用：把本文件复制为 custom.css（nav.yaml 已指向 custom.css）。
  * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
  */
 

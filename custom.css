@@ -1,0 +1,72 @@
+/* ghome —— 当前启用的自定义样式
+ *
+ * nav.yaml 的 style.customCss 固定指向本文件；改本文件并 push 即自动同步。
+ * 当前内容是 sections 布局：它来自 custom.sections.css。
+ * 换布局：把对应模板复制为本文件，例如
+ *   cp custom.columns.css custom.css
+ * 然后 push；ghome 会自动拉取。
+ *
+ * 模板：custom.sections.css / custom.grouped-wall.css /
+ *       custom.columns.css / custom.wide.css。
+ */
+
+:root[data-layout="grid"] .group-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch; /* 覆盖内嵌 .group-grid 的 align-items: start */
+  gap: var(--gap);
+}
+
+:root[data-layout="grid"] .group {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  column-gap: var(--gap);
+  align-items: start;
+}
+
+:root[data-layout="grid"] .group-head {
+  border-bottom: 0;
+  padding: 2px 0 0;
+  margin: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 4px;
+}
+
+:root[data-layout="grid"] .group-meta {
+  margin-left: 0;
+  width: 100%;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+:root[data-layout="grid"] .group-desc {
+  white-space: normal;
+}
+
+:root[data-layout="grid"] .links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 3px 8px;
+  margin-top: 0;
+  align-items: start;
+}
+
+:root[data-layout="grid"] .link-tags {
+  display: none;
+}
+
+:root[data-layout="grid"] .link {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  :root[data-layout="grid"] .group {
+    grid-template-columns: 1fr;
+    row-gap: 8px;
+  }
+
+  :root[data-layout="grid"] .links {
+    grid-template-columns: 1fr;
+  }
+}

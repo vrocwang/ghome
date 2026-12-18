@@ -5,9 +5,10 @@
  *   style:
  *     customCss: "custom.css"
  *
- * 仓库根目录已经有四个现成的纯 CSS 布局文件：custom.sections.css（默认）、
- * custom.grouped-wall.css、custom.columns.css、custom.wide.css；想直接改布局可以先看它们。
- * 每个文件独立，不需要取消注释来切换；在 style.customCss 里指向其中一个即可。
+ * 仓库根目录已经有四个现成的纯 CSS 布局模板：custom.sections.css（当前 custom.css 的
+ * 内容来源）、custom.grouped-wall.css、custom.columns.css、custom.wide.css；想直接改布局可以
+ * 先看它们。使用某个布局时，把它复制为 custom.css 即可，nav.yaml 的 style.customCss 固定指向
+ * custom.css，不需要改 nav.yaml。
  *
  * 它的内容会被 ghome 追加到 /theme.css 后面（也就是内嵌样式表和 style 令牌之后），
  * 所以这里写的规则天然拥有更高优先级。改完 push 即生效，不需要重启、不需要重新编译。

@@ -1,8 +1,8 @@
-/* ghome —— 纯 CSS 布局预设：columns
+/* ghome —— 纯 CSS 布局模板：columns
  *
  * CSS 多列瀑布流；组顺序会变成先上下、再左右的列优先顺序。
  * 单个特别长的组卡片仍可能留下列间空白，不适合作为“一个巨组 + 很多小组”的唯一解。
- * 启用：把 nav.yaml 的 style.customCss 改成 "custom.columns.css"。
+ * 使用：把本文件复制为 custom.css（nav.yaml 已指向 custom.css）。
  * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
  */
 

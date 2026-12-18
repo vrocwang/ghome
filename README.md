@@ -265,23 +265,23 @@ style:
 时 `customCss: "custom.css"` 指的是仓库根的 `custom.css`，文件模式下才按 nav.yaml 所在目录解析。
 起点见 [`custom.css.example`](custom.css.example)，里面列了所有可用变量。
 
-仓库根放好了四种**纯 CSS** 的布局预设，示例 `nav.yaml` 当前指向
-[`custom.sections.css`](custom.sections.css)：
+示例 `nav.yaml` 的 `style.customCss` 固定指向 `custom.css`，而仓库根还有四个独立的**纯 CSS**
+布局模板：
 
-- [`custom.sections.css`](custom.sections.css)：每组占满一行，组标题在左，链接在右自动多列；保留分组顺序（默认）。
+- [`custom.sections.css`](custom.sections.css)：每组占满一行，组标题在左，链接在右自动多列；保留分组顺序。
 - [`custom.grouped-wall.css`](custom.grouped-wall.css)：组标题 + 统一链接磁贴，最紧凑。
 - [`custom.columns.css`](custom.columns.css)：CSS 多列瀑布流；组顺序变成列优先，单个巨组仍可能留白。
 - [`custom.wide.css`](custom.wide.css)：只把链接很多的组拉满整行并在组内分列（`:has()`）。
 
-切换布局只改 `nav.yaml` 里这一行，并确保配置仓有对应文件：
+当前 [`custom.css`](custom.css) 是 sections 的副本。想换样式，直接把对应模板复制/重命名为
+`custom.css`，然后 push `custom.css` 即可；**不需要改 `nav.yaml`**：
 
-```yaml
-style:
-  customCss: "custom.columns.css"
+```bash
+cp custom.columns.css custom.css
+git add custom.css && git commit -m "style: 切到 columns 布局" && git push
 ```
 
-四个文件互相独立，不再用注释开关挤在同一个文件里；改 CSS 或改这一行并 push 后都照常自动同步。
-这些变体不需要改 Go 或 JS。
+也可以直接编辑 `custom.css` 里的 CSS。它们都不需要改 Go 或 JS。
 
 **第 3 层：`--dump-web` + `--web-dir`**（要动 DOM 结构或基础样式表时）
 

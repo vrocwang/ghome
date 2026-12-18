@@ -66,19 +66,19 @@ layout: list        # 单列：每组一行，链接横向排成芯片，最省�
 ## 只改 CSS 的布局变体
 
 分类长短不齐时，`group` 的高度会把同一行其他组也撑高。除了上面的内嵌布局，仓库根还有四个
-互相独立的**纯 CSS** 布局文件，不需要改 Go 或 JS：
+互相独立的**纯 CSS** 布局模板，不需要改 Go 或 JS：
 
-- [`custom.sections.css`](../custom.sections.css)（默认）：每组占满一行，组标题在左，链接在右侧自动排成多列；组顺序不变，短组保持紧凑。
+- [`custom.sections.css`](../custom.sections.css)：每组占满一行，组标题在左，链接在右侧自动排成多列；组顺序不变，短组保持紧凑。
 - [`custom.grouped-wall.css`](../custom.grouped-wall.css)：用 `display: contents` 把组卡片拆成“组标题 + 统一链接磁贴”。
 - [`custom.columns.css`](../custom.columns.css)：CSS 多列瀑布流，空间更紧，但组顺序变成列优先；单个特别长的卡片仍可能造成列间空白。
 - [`custom.wide.css`](../custom.wide.css)：只把链接数量达到阈值的组拉满整行并在组内分列，适合只有一个异常大组的情况（依赖 `:has()`）。
 
-同一时刻只让 `style.customCss` 指向其中一个，例如：
+`nav.yaml` 的 `style.customCss` 固定指向 [`custom.css`](../custom.css)，所以换布局不用改
+`nav.yaml`：把对应模板复制成 `custom.css`（也可以直接编辑 `custom.css`），push 后照常由
+webhook 拉取并生效：
 
-```yaml
-style:
-  customCss: "custom.columns.css"
+```bash
+cp custom.columns.css custom.css
 ```
 
-改 CSS 或切换这个文件名并 push 后，照常由 webhook 拉取并生效。示例 `nav.yaml` 当前指向
-`custom.sections.css`。
+仓库里的 `custom.css` 当前是 sections 模板的副本。
