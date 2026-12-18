@@ -5,6 +5,9 @@
  *   style:
  *     customCss: "custom.css"
  *
+ * 仓库根目录的 custom.css 已经有现成的纯 CSS 布局预设（sections / grouped-wall /
+ * columns / wide），默认 sections；想直接改布局可以先看它。
+ *
  * 它的内容会被 ghome 追加到 /theme.css 后面（也就是内嵌样式表和 style 令牌之后），
  * 所以这里写的规则天然拥有更高优先级。改完 push 即生效，不需要重启、不需要重新编译。
  *

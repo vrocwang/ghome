@@ -18,7 +18,8 @@ style:
   radius: 16
   density: comfortable
   cardStyle: soft
-  # customCss: "custom.css"
+  # custom.css 里现在放的是纯 CSS 布局预设（默认 sections），改它并 push 即同步。
+  customCss: "custom.css"
 
 search:
   enabled: true

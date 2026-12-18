@@ -265,6 +265,11 @@ style:
 时 `customCss: "custom.css"` 指的是仓库根的 `custom.css`，文件模式下才按 nav.yaml 所在目录解析。
 起点见 [`custom.css.example`](custom.css.example)，里面列了所有可用变量。
 
+仓库根的 [`custom.css`](custom.css) 已经放好四种**纯 CSS** 的布局预设，并在示例 `nav.yaml` 里启用；
+默认是保留分组顺序、每组占一行的 `sections`。想要 `grouped-wall`、`columns` 或大组全宽的 `wide`，
+按该文件顶部的说明只保留一个变体块即可——改的还是同一个 `custom.css`，push 后照常自动同步。
+这些变体不需要改 Go 或 JS。
+
 **第 3 层：`--dump-web` + `--web-dir`**（要动 DOM 结构或基础样式表时）
 
 ```bash

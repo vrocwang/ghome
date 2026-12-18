@@ -33,6 +33,7 @@ deploy/
 # these would cost a layer rebuild per content change for nothing.
 nav.yaml
 nav.*.yaml
+custom.css
 custom.css.example
 
 # Runtime state, never image content.
