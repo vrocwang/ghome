@@ -1,0 +1,45 @@
+/* ghome —— 纯 CSS 布局预设：grouped-wall
+ *
+ * 用 display: contents 把组卡片拆成“组标题 + 统一链接磁贴”，保留分组顺序。
+ * display: contents 会改变 box tree；如果目标浏览器有可访问性要求，先实测。
+ * 启用：把 nav.yaml 的 style.customCss 改成 "custom.grouped-wall.css"。
+ * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
+ */
+
+:root[data-layout="grid"] .group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+:root[data-layout="grid"] .group {
+  display: contents;
+}
+
+:root[data-layout="grid"] .group-head {
+  grid-column: 1 / -1;
+  border-bottom: 0;
+  padding: 12px 2px 2px;
+  margin: 0;
+}
+
+:root[data-layout="grid"] .links {
+  display: contents;
+}
+
+:root[data-layout="grid"] .link {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+
+:root[data-layout="grid"] .link-tags {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  :root[data-layout="grid"] .group-grid {
+    grid-template-columns: 1fr;
+  }
+}

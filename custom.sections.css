@@ -1,0 +1,72 @@
+/* ghome —— 纯 CSS 布局预设：sections
+ *
+ * 每组占满一行，组标题在左，链接在右自动排成多列；保留分组顺序。
+ * 启用：nav.yaml 的 style.customCss 指向本文件，例如：
+ *
+ *   style:
+ *     customCss: "custom.sections.css"
+ *
+ * 同一时刻只指向一个布局文件；改本文件并 push，ghome 会自动重新拉取。
+ * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
+ */
+
+:root[data-layout="grid"] .group-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch; /* 覆盖内嵌 .group-grid 的 align-items: start */
+  gap: var(--gap);
+}
+
+:root[data-layout="grid"] .group {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  column-gap: var(--gap);
+  align-items: start;
+}
+
+:root[data-layout="grid"] .group-head {
+  border-bottom: 0;
+  padding: 2px 0 0;
+  margin: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 4px;
+}
+
+:root[data-layout="grid"] .group-meta {
+  margin-left: 0;
+  width: 100%;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+:root[data-layout="grid"] .group-desc {
+  white-space: normal;
+}
+
+:root[data-layout="grid"] .links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 3px 8px;
+  margin-top: 0;
+  align-items: start;
+}
+
+:root[data-layout="grid"] .link-tags {
+  display: none;
+}
+
+:root[data-layout="grid"] .link {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  :root[data-layout="grid"] .group {
+    grid-template-columns: 1fr;
+    row-gap: 8px;
+  }
+
+  :root[data-layout="grid"] .links {
+    grid-template-columns: 1fr;
+  }
+}

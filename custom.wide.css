@@ -1,0 +1,25 @@
+/* ghome —— 纯 CSS 布局预设：wide
+ *
+ * 只把链接数量达到阈值的组拉满整行，并在组内自动分列。
+ * 阈值示例为 16 条：改下方 :nth-child(16) 的数字即可调整。
+ * 依赖 :has()（现代 Chrome / Safari / Firefox）；老浏览器不支持时不会生效。
+ * 它只改善大组本身，下一行的小组之间仍可能因高度不同留下空白。
+ * 启用：把 nav.yaml 的 style.customCss 改成 "custom.wide.css"。
+ * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
+ */
+
+:root[data-layout="grid"] .group:has(> .links > .link:nth-child(16)) {
+  grid-column: 1 / -1;
+}
+
+:root[data-layout="grid"] .group:has(> .links > .link:nth-child(16)) .links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 3px 8px;
+  margin-top: 0;
+  align-items: start;
+}
+
+:root[data-layout="grid"] .group:has(> .links > .link:nth-child(16)) .link-tags {
+  display: none;
+}

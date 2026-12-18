@@ -1,0 +1,20 @@
+/* ghome —— 纯 CSS 布局预设：columns
+ *
+ * CSS 多列瀑布流；组顺序会变成先上下、再左右的列优先顺序。
+ * 单个特别长的组卡片仍可能留下列间空白，不适合作为“一个巨组 + 很多小组”的唯一解。
+ * 启用：把 nav.yaml 的 style.customCss 改成 "custom.columns.css"。
+ * 只作用于 layout: grid；dashboard / list 仍使用内嵌布局。
+ */
+
+:root[data-layout="grid"] .group-grid {
+  display: block;
+  columns: 320px;
+  column-gap: var(--gap);
+}
+
+:root[data-layout="grid"] .group {
+  width: 100%;
+  margin: 0 0 var(--gap);
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
