@@ -127,8 +127,11 @@
     var text = (name || '?').trim();
     var h = 0;
     for (var i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+    // Array.from keeps a surrogate pair (an emoji name, for example) intact;
+    // charAt(0) would return half a code point and render a replacement glyph.
+    var first = Array.from(text)[0] || '?';
     return el('span', 'link-icon avatar hue-' + (h % HUE_COUNT),
-      text.charAt(0).toUpperCase() || '?');
+      first.toUpperCase() || '?');
   }
 
   // Icons normally come from our own /api/icon, which resolves and caches the
@@ -478,9 +481,12 @@
 
     var search = cfg.search || {};
     var engines = search.engines || [];
+    var searchHotkey = search.hotkey || '/';
     els.searchBar.hidden = search.enabled === false;
-    els.searchHint.textContent = search.hotkey || '/';
-    els.searchInput.placeholder = engines.length ? '搜索，或按 / 聚焦…' : '搜索…';
+    els.searchHint.textContent = searchHotkey;
+    els.searchInput.placeholder = engines.length
+      ? '搜索，或按 ' + searchHotkey + ' 聚焦…'
+      : '搜索…';
 
     document.documentElement.setAttribute('data-layout', cfg.layout || 'grid');
   }
@@ -522,6 +528,14 @@
     var cfg = state.config;
     var tokens = state.query.toLowerCase().split(/\s+/).filter(Boolean);
     var revision = cfg.meta && cfg.meta.revision;
+
+    // "Only problems" is a status view. If status is off, or the config has
+    // nothing probeable, there is no way to toggle it back from the (hidden)
+    // health pill, so leaving the flag set would permanently filter the page.
+    if (state.onlyProblems &&
+        (!state.status || !state.status.enabled || targetCount() === 0)) {
+      state.onlyProblems = false;
+    }
 
     state.renderedStatusEnabled = !!(state.status && state.status.enabled);
     state.visible = [];
@@ -691,13 +705,11 @@
   }
 
   function matches(link, tokens) {
-    if (state.onlyProblems) {
-      // A link nobody probes has no state to be wrong: without this an ssh: or
+    if (state.onlyProblems && state.status && state.status.enabled) {
+      // A link nobody probes has no state to be wrong. Without this an ssh: or
       // mailto: entry -- which can never be "up" -- lands in the problems view.
-      if (probeable(link)) {
-        var s = statusState(link.url);
-        if (s === 'up') return false;
-      }
+      if (!probeable(link)) return false;
+      if (statusState(link.url) === 'up') return false;
     }
     if (!tokens.length) return true;
     var haystack = [
@@ -745,6 +757,14 @@
     if (!target) return false;
     var tag = target.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  // Enter on a focused link/button must stay that control's native activation,
+  // not jump to whatever arrow-key selection was left behind. Typing targets
+  // are already excluded by isTyping.
+  function isActivatable(target) {
+    return !!(target && target.closest &&
+      target.closest('a, button, summary, [role="button"], [role="link"]'));
   }
 
   function focusSearch() {
@@ -1228,7 +1248,7 @@
     document.addEventListener('keydown', function (event) {
       if (isTyping(event.target)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) {
-        if (event.key.toLowerCase() === 'k') {
+        if (event.key.toLowerCase() === 'k' && !els.searchBar.hidden) {
           event.preventDefault();
           focusSearch();
         }
@@ -1247,6 +1267,7 @@
         return;
       }
       if (key === 'Enter') {
+        if (isActivatable(event.target)) return;
         if (state.selected >= 0) {
           event.preventDefault();
           openSelected();
@@ -1272,7 +1293,7 @@
       }
 
       var searchHotkey = (state.config && state.config.search && state.config.search.hotkey) || '/';
-      if (key === searchHotkey) {
+      if (!els.searchBar.hidden && key === searchHotkey) {
         event.preventDefault();
         focusSearch();
         return;

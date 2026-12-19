@@ -48,7 +48,9 @@
     <kbd id="searchHint">/</kbd>
   </div>
 
-  <form class="unlock" id="unlockForm" hidden autocomplete="on">
+  <!-- method=post is a safety net if JS ever fails before preventDefault: the
+       token must never be submitted as a GET query parameter. -->
+  <form class="unlock" id="unlockForm" method="post" hidden autocomplete="on">
     <label class="unlock-label" for="unlockToken">Forgejo 令牌</label>
     <input id="unlockToken" name="password" type="password" autocomplete="current-password"
            placeholder="能读取配置仓的访问令牌" spellcheck="false">

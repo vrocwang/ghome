@@ -9,7 +9,11 @@
 
   function stored() {
     try {
-      return localStorage.getItem(KEY) || '';
+      var value = localStorage.getItem(KEY);
+      // Anything else (an old value, hand-edited storage, corruption) is not a
+      // preference we understand; treat it as "follow the system" instead of
+      // applying a state with no matching icon or CSS rule.
+      return value === 'light' || value === 'dark' ? value : '';
     } catch (e) {
       return ''; // private mode, or storage disabled
     }
