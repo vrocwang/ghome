@@ -26,16 +26,27 @@
 }
 
 :root[data-layout="grid"] .group-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 24px auto auto;
+  justify-items: center;
+  gap: 4px;
   border-bottom: 0;
   padding: 2px 0 0;
   margin: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
   text-align: center;
 }
 
+:root[data-layout="grid"] .group-icon {
+  grid-row: 1;
+}
+
+:root[data-layout="grid"] .group-name {
+  grid-row: 2;
+}
+
 :root[data-layout="grid"] .group-meta {
+  grid-row: 3;
   margin-left: 0;
   width: 100%;
   flex-wrap: wrap;
