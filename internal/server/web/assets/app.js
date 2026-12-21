@@ -452,6 +452,46 @@
     });
   }
 
+  // A footer link is the one place a config string may become an <a>. Parse
+  // just the simple [text](url) form into real elements (never innerHTML) and
+  // refuse the same executable URL schemes as link validation does server-side.
+  function footerHref(raw) {
+    try {
+      var u = new URL(raw, window.location.href);
+      var scheme = u.protocol.toLowerCase();
+      if (scheme === 'javascript:' || scheme === 'data:' ||
+          scheme === 'vbscript:' || scheme === 'blob:') return null;
+      return u.href;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function renderFooter(text) {
+    var frag = document.createDocumentFragment();
+    var linkRe = /\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
+    var last = 0;
+    var match;
+    while ((match = linkRe.exec(text))) {
+      if (match.index > last) frag.appendChild(document.createTextNode(text.slice(last, match.index)));
+      var href = footerHref(match[2]);
+      if (href) {
+        var a = document.createElement('a');
+        a.href = href;
+        a.textContent = match[1];
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        frag.appendChild(a);
+      } else {
+        frag.appendChild(document.createTextNode(match[0]));
+      }
+      last = linkRe.lastIndex;
+    }
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    els.footer.replaceChildren(frag);
+    els.footer.hidden = !text;
+  }
+
   function renderHeader(cfg) {
     var site = cfg.site || {};
     var title = site.title || '导航';
@@ -476,8 +516,7 @@
       els.logo.hidden = true;
     }
 
-    els.footer.textContent = site.footer || '';
-    els.footer.hidden = !site.footer;
+    renderFooter(site.footer || '');
 
     var search = cfg.search || {};
     var engines = search.engines || [];

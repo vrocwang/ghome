@@ -112,7 +112,7 @@ groups:
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `site.title` / `subtitle` / `logo` / `footer` | `导航` / 空 | 标题、副标题、logo（emoji、短字符或图片 URL）、页脚 |
+| `site.title` / `subtitle` / `logo` / `footer` | `导航` / 空 | 标题、副标题、logo（emoji、短字符或图片 URL）、页脚（支持 `[文字](URL)` 链接） |
 | `layout` | `grid` | `grid` / `dashboard` / `list`，见[三套布局](#三套布局) |
 | `style` | 空 | 颜色、圆角、字号、密度，见[改样式不用重新编译](#改样式不用重新编译) |
 | `search.enabled` / `hotkey` / `engines` | `true` / `/` / 空 | 搜索框与可选的搜索引擎（`{q}` 是必填占位符） |
@@ -137,7 +137,14 @@ groups:
 的默认方向是**公开**，把读不懂的 `"true"` 猜成别的就等于把一个藏着的链接挂出去。所以报错会点
 名是哪个字段、在第几行（`groups[0].private: expected true or false (line 12)`），改一次就好。
 链接、分组里的文本字段，以及 `site.title` / `site.logo` 两侧空白会被去掉；`site.subtitle` 与
-`site.footer` 保持原样。logo 可以是任意长度的图片 URL（http(s)、`data:image/` 或 `/` 开头的
+`site.footer` 保持原样。页脚支持用简单的 Markdown 链接语法加可点击链接，例如：
+
+```yaml
+site:
+  footer: "配置托管在 git · [备案号](https://beian.miit.gov.cn/)"
+```
+
+没有链接就是普通文字；不需要备案的站点什么都不用改。logo 可以是任意长度的图片 URL（http(s)、`data:image/` 或 `/` 开头的
 同源路径）；只有文字 logo 受 32 字符上限约束。
 `probe: false` 与"非 http(s) 链接本来就不探测"是一件事的两种来源：两者都会让该链接既不进
 探测列表、也不显示状态点。
