@@ -669,6 +669,13 @@ kbd {
   color: var(--accent);
   text-decoration: underline;
 }
+.footer-icon {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.2em;
+  margin-right: 3px;
+  object-fit: contain;
+}
 .meta { font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- toast */

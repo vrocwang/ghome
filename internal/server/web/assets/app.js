@@ -452,9 +452,9 @@
     });
   }
 
-  // A footer link is the one place a config string may become an <a>. Parse
-  // just the simple [text](url) form into real elements (never innerHTML) and
-  // refuse the same executable URL schemes as link validation does server-side.
+  // Footer text supports simple Markdown links [text](url) and inline images
+  // ![alt](image-url). Build real elements (never innerHTML), and refuse the
+  // same executable URL schemes as link validation does server-side.
   function footerHref(raw) {
     try {
       var u = new URL(raw, window.location.href);
@@ -467,27 +467,85 @@
     }
   }
 
+  // Return the contents of a balanced open/close pair starting at `start`, so
+  // URL parentheses and an image inside a link label both stay one token.
+  function balancedAt(text, start, open, close) {
+    if (text.charAt(start) !== open) return null;
+    var depth = 0;
+    for (var i = start; i < text.length; i++) {
+      if (text.charAt(i) === '\\') {
+        i++;
+        continue;
+      }
+      if (text.charAt(i) === open) depth++;
+      else if (text.charAt(i) === close && --depth === 0) {
+        return { body: text.slice(start + 1, i), end: i + 1 };
+      }
+    }
+    return null;
+  }
+
+  function appendFooterInline(parent, text, allowLinks) {
+    var plain = '';
+    var i = 0;
+    function flush() {
+      if (plain) {
+        parent.appendChild(document.createTextNode(plain));
+        plain = '';
+      }
+    }
+    while (i < text.length) {
+      if (text.charAt(i) === '!' && text.charAt(i + 1) === '[') {
+        var alt = balancedAt(text, i + 1, '[', ']');
+        var src = alt && balancedAt(text, alt.end, '(', ')');
+        if (src) {
+          if (isImageURL(src.body)) {
+            flush();
+            var img = document.createElement('img');
+            img.className = 'footer-icon';
+            img.alt = alt.body;
+            img.src = src.body;
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            img.referrerPolicy = 'no-referrer';
+            parent.appendChild(img);
+          } else {
+            plain += text.slice(i, src.end);
+          }
+          i = src.end;
+          continue;
+        }
+        plain += text.charAt(i++);
+        continue;
+      }
+      if (allowLinks && text.charAt(i) === '[') {
+        var label = balancedAt(text, i, '[', ']');
+        var dest = label && balancedAt(text, label.end, '(', ')');
+        if (dest) {
+          var href = footerHref(dest.body);
+          if (href) {
+            flush();
+            var a = document.createElement('a');
+            a.href = href;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            appendFooterInline(a, label.body, false);
+            parent.appendChild(a);
+          } else {
+            plain += text.slice(i, dest.end);
+          }
+          i = dest.end;
+          continue;
+        }
+      }
+      plain += text.charAt(i++);
+    }
+    flush();
+  }
+
   function renderFooter(text) {
     var frag = document.createDocumentFragment();
-    var linkRe = /\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
-    var last = 0;
-    var match;
-    while ((match = linkRe.exec(text))) {
-      if (match.index > last) frag.appendChild(document.createTextNode(text.slice(last, match.index)));
-      var href = footerHref(match[2]);
-      if (href) {
-        var a = document.createElement('a');
-        a.href = href;
-        a.textContent = match[1];
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        frag.appendChild(a);
-      } else {
-        frag.appendChild(document.createTextNode(match[0]));
-      }
-      last = linkRe.lastIndex;
-    }
-    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    appendFooterInline(frag, text, true);
     els.footer.replaceChildren(frag);
     els.footer.hidden = !text;
   }

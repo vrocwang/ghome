@@ -137,11 +137,19 @@ groups:
 的默认方向是**公开**，把读不懂的 `"true"` 猜成别的就等于把一个藏着的链接挂出去。所以报错会点
 名是哪个字段、在第几行（`groups[0].private: expected true or false (line 12)`），改一次就好。
 链接、分组里的文本字段，以及 `site.title` / `site.logo` 两侧空白会被去掉；`site.subtitle` 与
-`site.footer` 保持原样。页脚支持用简单的 Markdown 链接语法加可点击链接，例如：
+`site.footer` 保持原样。页脚支持简单 Markdown：`[文字](URL)` 是链接，`![描述](图片 URL)` 是
+小图标，也可以写成 `[![描述](图片 URL) 文字](URL)` 让图标也带链接，例如：
 
 ```yaml
 site:
   footer: "配置托管在 git · [备案号](https://beian.miit.gov.cn/)"
+```
+
+给链接加小图标可以写成：
+
+```yaml
+site:
+  footer: "配置托管在 git · [![备案图标](/assets/favicon.svg) 备案号](https://beian.miit.gov.cn/)"
 ```
 
 没有链接就是普通文字；不需要备案的站点什么都不用改。logo 可以是任意长度的图片 URL（http(s)、`data:image/` 或 `/` 开头的
