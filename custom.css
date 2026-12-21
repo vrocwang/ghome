@@ -27,10 +27,11 @@
 
 :root[data-layout="grid"] .group-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 24px auto auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
   justify-items: center;
-  gap: 4px;
+  align-items: center;
+  gap: 4px 6px;
   border-bottom: 0;
   padding: 2px 0 0;
   margin: 0;
@@ -38,15 +39,19 @@
 }
 
 :root[data-layout="grid"] .group-icon {
+  grid-column: 1;
   grid-row: 1;
+  justify-self: end;
 }
 
 :root[data-layout="grid"] .group-name {
-  grid-row: 2;
+  grid-column: 2;
+  grid-row: 1;
 }
 
 :root[data-layout="grid"] .group-meta {
-  grid-row: 3;
+  grid-column: 1 / -1;
+  grid-row: 2;
   margin-left: 0;
   width: 100%;
   flex-wrap: wrap;
